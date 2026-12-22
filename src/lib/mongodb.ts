@@ -1,34 +1,24 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose'
 
-const MONGODB_URI = process.env.MONGODB_URI;
-
-if (!MONGODB_URI) {
-  throw new Error("MONGODB_URI is not defined");
-}
-
-const cached = globalThis as typeof globalThis & {
-  mongoose?: {
-    conn: typeof mongoose | null;
-    promise: Promise<typeof mongoose> | null;
-  };
-};
-
-if (!cached.mongoose) {
-  cached.mongoose = {
-    conn: null,
-    promise: null,
-  };
+const globalForMongoose = globalThis as typeof globalThis & {
+  mongoosePromise?: Promise<typeof mongoose> | null
 }
 
 export async function connectDB() {
-  if (cached.mongoose!.conn) {
-    return cached.mongoose!.conn;
+  // Checked here, not at import time, so a missing variable fails the request and not the whole build
+  const uri = process.env.MONGODB_URI
+  if (!uri) throw new Error('MONGODB_URI is not defined')
+
+  // Reuse the connection across warm serverless invocations
+  if (!globalForMongoose.mongoosePromise) {
+    globalForMongoose.mongoosePromise = mongoose
+      .connect(uri, { serverSelectionTimeoutMS: 8000, maxPoolSize: 10 })
+      .catch(err => {
+        // Never cache a failed attempt, otherwise every later request fails too
+        globalForMongoose.mongoosePromise = null
+        throw err
+      })
   }
 
-  if (!cached.mongoose!.promise) {
-    cached.mongoose!.promise = mongoose.connect(MONGODB_URI!);
-  }
-
-  cached.mongoose!.conn = await cached.mongoose!.promise;
-  return cached.mongoose!.conn;
+  return globalForMongoose.mongoosePromise
 }

@@ -4,7 +4,7 @@ import { AboutSection } from '@/components/portfolio/AboutSection'
 
 export const metadata: Metadata = {
   title: 'About',
-  description: 'Learn more about Alex Mercer — full-stack engineer, background, and values.',
+  description: 'Learn more about Glenn Toya — full-stack engineer, background, and values.',
 }
 
 export default function AboutPage() {

@@ -3,36 +3,37 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import Skill from '@/models/Skill'
 import { getTokenFromRequest } from '@/lib/auth'
+import { assertId, fail, handleError, pick, readJson, refreshPublicPages } from '@/lib/api'
+import { SKILL_FIELDS } from '@/lib/input'
 
 type Params = { params: Promise<{ id: string }> }
 
 export async function PUT(req: NextRequest, { params }: Params) {
   try {
-    const session = getTokenFromRequest(req)
-    if (!session) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
-    await connectDB()
+    if (!getTokenFromRequest(req)) return fail('Unauthorized', 401)
     const { id } = await params
-    const body = await req.json()
-    const skill = await Skill.findByIdAndUpdate(id, body, { new: true }).lean()
-    if (!skill) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    assertId(id)
+    const data = pick(await readJson(req), SKILL_FIELDS)
+    await connectDB()
+    const skill = await Skill.findByIdAndUpdate(id, data, { new: true, runValidators: true }).lean()
+    if (!skill) return fail('Not found', 404)
+    refreshPublicPages()
     return NextResponse.json({ success: true, data: skill })
   } catch (err) {
-    console.error('PUT /api/skills/[id]:', err)
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 })
+    return handleError('PUT /api/skills/[id]', err)
   }
 }
 
 export async function DELETE(req: NextRequest, { params }: Params) {
   try {
-    const session = getTokenFromRequest(req)
-    if (!session) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
-    await connectDB()
+    if (!getTokenFromRequest(req)) return fail('Unauthorized', 401)
     const { id } = await params
-    const skill = await Skill.findByIdAndDelete(id)
-    if (!skill) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    assertId(id)
+    await connectDB()
+    if (!(await Skill.findByIdAndDelete(id))) return fail('Not found', 404)
+    refreshPublicPages()
     return NextResponse.json({ success: true, message: 'Deleted' })
   } catch (err) {
-    console.error('DELETE /api/skills/[id]:', err)
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 })
+    return handleError('DELETE /api/skills/[id]', err)
   }
 }

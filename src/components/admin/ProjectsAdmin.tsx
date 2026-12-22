@@ -51,6 +51,7 @@ export function ProjectsAdmin({ initialProjects }: { initialProjects: IProject[]
   }
 
   const handleDelete = async (id: string) => {
+    if (!confirm('Delete this project?')) return
     setDeleteId(id)
     try {
       const res = await fetch(`/api/projects/${id}`, { method: 'DELETE' })

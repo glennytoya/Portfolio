@@ -1,6 +1,7 @@
 // src/components/portfolio/ExperienceSection.tsx
 import { MapPin, CalendarDays, Briefcase } from 'lucide-react'
 import { connectDB } from '@/lib/mongodb'
+import { onPublicQueryError } from '@/lib/public-data'
 import Experience from '@/models/Experience'
 import { IExperience } from '@/types'
 import { formatDate } from '@/lib/utils'
@@ -10,7 +11,7 @@ async function getExperience(): Promise<IExperience[]> {
     await connectDB()
     const exp = await Experience.find().sort({ order: 1, startDate: -1 }).lean()
     return JSON.parse(JSON.stringify(exp))
-  } catch { return [] }
+  } catch (err) { return onPublicQueryError(err) }
 }
 
 const TYPE_LABELS: Record<string, string> = {

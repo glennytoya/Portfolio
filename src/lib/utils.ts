@@ -28,8 +28,3 @@ export function formatDateFull(date: string | Date): string {
     year: 'numeric',
   })
 }
-
-export function apiUrl(path: string): string {
-  const base = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
-  return `${base}${path}`
-}

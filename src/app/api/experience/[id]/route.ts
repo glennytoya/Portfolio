@@ -3,36 +3,38 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import Experience from '@/models/Experience'
 import { getTokenFromRequest } from '@/lib/auth'
+import { assertId, fail, handleError, pick, readJson, refreshPublicPages } from '@/lib/api'
+import { EXPERIENCE_FIELDS } from '@/lib/input'
 
 type Params = { params: Promise<{ id: string }> }
 
 export async function PUT(req: NextRequest, { params }: Params) {
   try {
-    const session = getTokenFromRequest(req)
-    if (!session) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
-    await connectDB()
+    if (!getTokenFromRequest(req)) return fail('Unauthorized', 401)
     const { id } = await params
-    const body = await req.json()
-    const exp = await Experience.findByIdAndUpdate(id, body, { new: true }).lean()
-    if (!exp) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    assertId(id)
+    const data = pick(await readJson(req), EXPERIENCE_FIELDS)
+    if (data.current === true) data.endDate = null // a current role has no end date
+    await connectDB()
+    const exp = await Experience.findByIdAndUpdate(id, data, { new: true, runValidators: true }).lean()
+    if (!exp) return fail('Not found', 404)
+    refreshPublicPages()
     return NextResponse.json({ success: true, data: exp })
   } catch (err) {
-    console.error('PUT /api/experience/[id]:', err)
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 })
+    return handleError('PUT /api/experience/[id]', err)
   }
 }
 
 export async function DELETE(req: NextRequest, { params }: Params) {
   try {
-    const session = getTokenFromRequest(req)
-    if (!session) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
-    await connectDB()
+    if (!getTokenFromRequest(req)) return fail('Unauthorized', 401)
     const { id } = await params
-    const exp = await Experience.findByIdAndDelete(id)
-    if (!exp) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+    assertId(id)
+    await connectDB()
+    if (!(await Experience.findByIdAndDelete(id))) return fail('Not found', 404)
+    refreshPublicPages()
     return NextResponse.json({ success: true, message: 'Deleted' })
   } catch (err) {
-    console.error('DELETE /api/experience/[id]:', err)
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 })
+    return handleError('DELETE /api/experience/[id]', err)
   }
 }

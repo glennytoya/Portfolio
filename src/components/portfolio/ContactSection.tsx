@@ -83,20 +83,20 @@ export function ContactSection() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div>
                   <label className="label" htmlFor="name">Name</label>
-                  <input id="name" className="input" placeholder="Your name" required value={form.name} onChange={set('name')} />
+                  <input id="name" className="input" placeholder="Your name" required maxLength={100} value={form.name} onChange={set('name')} />
                 </div>
                 <div>
                   <label className="label" htmlFor="email">Email</label>
-                  <input id="email" type="email" className="input" placeholder="you@example.com" required value={form.email} onChange={set('email')} />
+                  <input id="email" type="email" className="input" placeholder="you@example.com" required maxLength={254} value={form.email} onChange={set('email')} />
                 </div>
               </div>
               <div>
                 <label className="label" htmlFor="subject">Subject</label>
-                <input id="subject" className="input" placeholder="What's this about?" required value={form.subject} onChange={set('subject')} />
+                <input id="subject" className="input" placeholder="What's this about?" required maxLength={200} value={form.subject} onChange={set('subject')} />
               </div>
               <div>
                 <label className="label" htmlFor="message">Message</label>
-                <textarea id="message" rows={5} className={cn('input resize-none')} placeholder="Tell me about your project or opportunity..." required value={form.message} onChange={set('message')} />
+                <textarea id="message" rows={5} className={cn('input resize-none')} placeholder="Tell me about your project or opportunity..." required maxLength={5000} value={form.message} onChange={set('message')} />
               </div>
               <button type="submit" disabled={loading} className="btn-primary w-full justify-center">
                 {loading ? <Spinner className="w-4 h-4" /> : <Send size={16} />}

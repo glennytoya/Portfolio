@@ -5,24 +5,40 @@ import Admin from '@/models/Admin'
 import Project from '@/models/Project'
 import Skill from '@/models/Skill'
 import Experience from '@/models/Experience'
+import { fail, handleError, isRateLimited, refreshPublicPages } from '@/lib/api'
 
-export async function GET(req: NextRequest) {
-  const secret = req.nextUrl.searchParams.get('secret')
-  if (secret !== process.env.ADMIN_PASSWORD) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+// POST only, with the secret in a header so it never lands in URLs or access logs.
+// Creates the admin account. Sample content is added only with ?sample=1.
+export async function POST(req: NextRequest) {
+  try {
+    if (isRateLimited(req, 'seed', 5, 15 * 60 * 1000)) return fail('Too many attempts', 429)
+
+    const adminEmail = process.env.ADMIN_EMAIL
+    const adminPass  = process.env.ADMIN_PASSWORD
+    if (!adminEmail || !adminPass || req.headers.get('x-seed-secret') !== adminPass) {
+      return fail('Forbidden', 403)
+    }
+
+    await connectDB()
+
+    // Admin
+    let adminCreated = false
+    if (!(await Admin.findOne({ email: adminEmail.toLowerCase() }))) {
+      const hashed = await bcrypt.hash(adminPass, 12)
+      await Admin.create({ email: adminEmail, password: hashed, name: 'Glenn Toya' })
+      adminCreated = true
+    }
+
+    if (req.nextUrl.searchParams.get('sample') === '1') await addSampleContent()
+
+    refreshPublicPages()
+    return NextResponse.json({ success: true, adminCreated })
+  } catch (err) {
+    return handleError('POST /api/seed', err)
   }
+}
 
-  await connectDB()
-
-  // Admin
-  const adminEmail = process.env.ADMIN_EMAIL || 'admin@portfolio.dev'
-  const adminPass  = process.env.ADMIN_PASSWORD || 'changeme'
-  const existing   = await Admin.findOne({ email: adminEmail })
-  if (!existing) {
-    const hashed = await bcrypt.hash(adminPass, 12)
-    await Admin.create({ email: adminEmail, password: hashed, name: 'Glenn Toya' })
-  }
-
+async function addSampleContent() {
   // Skills
   const skillCount = await Skill.countDocuments()
   if (skillCount === 0) {
@@ -132,9 +148,4 @@ export async function GET(req: NextRequest) {
       },
     ])
   }
-
-  return NextResponse.json({
-    success: true,
-    message: 'Database seeded. Remove or protect this route before production.',
-  })
 }

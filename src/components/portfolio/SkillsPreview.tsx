@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { connectDB } from '@/lib/mongodb'
+import { onPublicQueryError } from '@/lib/public-data'
 import Skill from '@/models/Skill'
 import { ISkill } from '@/types'
 
@@ -15,7 +16,7 @@ async function getTopSkills(): Promise<ISkill[]> {
     await connectDB()
     const skills = await Skill.find().sort({ level: -1 }).limit(8).lean()
     return JSON.parse(JSON.stringify(skills))
-  } catch { return [] }
+  } catch (err) { return onPublicQueryError(err) }
 }
 
 export async function SkillsPreview() {

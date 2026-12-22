@@ -3,46 +3,43 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import Project from '@/models/Project'
 import { getTokenFromRequest } from '@/lib/auth'
+import { fail, handleError, readJson, refreshPublicPages } from '@/lib/api'
+import { cleanProject } from '@/lib/input'
 import { slugify } from '@/lib/utils'
 
 export async function GET(req: NextRequest) {
   try {
-    await connectDB()
     const { searchParams } = new URL(req.url)
-    const status   = searchParams.get('status')
-    const featured = searchParams.get('featured')
+    const status = searchParams.get('status')
 
-    const filter: Record<string, unknown> = {}
-    if (status)           filter.status   = status
-    if (featured === '1') filter.featured = true
+    // Only a signed-in admin can see anything other than published projects
+    const filter: Record<string, unknown> = { status: 'published' }
+    if (getTokenFromRequest(req)) {
+      if (status === 'draft' || status === 'published') filter.status = status
+      else delete filter.status
+    }
+    if (searchParams.get('featured') === '1') filter.featured = true
 
-    // Public requests only see published
-    const session = getTokenFromRequest(req)
-    if (!session && !status) filter.status = 'published'
-
-    const projects = await Project.find(filter).sort({ order: 1, createdAt: -1 }).lean()
-    return NextResponse.json({ success: true, data: projects })
+    await connectDB()
+    const data = await Project.find(filter).sort({ order: 1, createdAt: -1 }).lean()
+    return NextResponse.json({ success: true, data })
   } catch (err) {
-    console.error('GET /api/projects:', err)
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 })
+    return handleError('GET /api/projects', err)
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const session = getTokenFromRequest(req)
-    if (!session) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+    if (!getTokenFromRequest(req)) return fail('Unauthorized', 401)
+    const data = cleanProject(await readJson(req))
+    // Titles with no latin letters or digits would otherwise produce an empty slug
+    data.slug ||= slugify(String(data.title || '')) || `project-${Date.now()}`
 
     await connectDB()
-    const body = await req.json()
-    const slug = body.slug || slugify(body.title || '')
-
-    const project = await Project.create({ ...body, slug })
+    const project = await Project.create(data)
+    refreshPublicPages()
     return NextResponse.json({ success: true, data: project }, { status: 201 })
-  } catch (err: unknown) {
-    const error = err as { code?: number; message?: string }
-    if (error.code === 11000) return NextResponse.json({ success: false, error: 'Slug already exists' }, { status: 409 })
-    console.error('POST /api/projects:', err)
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 })
+  } catch (err) {
+    return handleError('POST /api/projects', err)
   }
 }

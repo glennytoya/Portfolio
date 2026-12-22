@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { ArrowRight, ExternalLink, Github } from 'lucide-react'
 import { connectDB } from '@/lib/mongodb'
+import { onPublicQueryError } from '@/lib/public-data'
 import Project from '@/models/Project'
 import { IProject } from '@/types'
 
@@ -13,8 +14,8 @@ async function getFeaturedProjects(): Promise<IProject[]> {
       .limit(3)
       .lean()
     return JSON.parse(JSON.stringify(projects))
-  } catch {
-    return []
+  } catch (err) {
+    return onPublicQueryError(err)
   }
 }
 
@@ -36,7 +37,7 @@ export async function FeaturedProjects() {
 
         {projects.length === 0 ? (
           <div className="text-center py-16 text-gray-500">
-            <p className="text-sm">No projects yet. Seed the database to get started.</p>
+            <p className="text-sm">No featured projects yet.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

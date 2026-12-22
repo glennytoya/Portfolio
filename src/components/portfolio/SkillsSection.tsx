@@ -1,5 +1,6 @@
 // src/components/portfolio/SkillsSection.tsx
 import { connectDB } from '@/lib/mongodb'
+import { onPublicQueryError } from '@/lib/public-data'
 import Skill from '@/models/Skill'
 import { ISkill } from '@/types'
 
@@ -14,7 +15,7 @@ async function getSkills(): Promise<ISkill[]> {
     await connectDB()
     const skills = await Skill.find().sort({ category: 1, order: 1 }).lean()
     return JSON.parse(JSON.stringify(skills))
-  } catch { return [] }
+  } catch (err) { return onPublicQueryError(err) }
 }
 
 export async function SkillsSection() {
@@ -61,7 +62,7 @@ export async function SkillsSection() {
 
           {skills.length === 0 && (
             <div className="text-center py-24 text-gray-500">
-              <p>No skills yet. Run <code className="text-violet-600">/api/seed</code> to populate.</p>
+              <p>No skills listed yet.</p>
             </div>
           )}
         </div>

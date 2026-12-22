@@ -1,6 +1,7 @@
 // src/components/portfolio/ProjectsSection.tsx
 import { ExternalLink, Github } from 'lucide-react'
 import { connectDB } from '@/lib/mongodb'
+import { onPublicQueryError } from '@/lib/public-data'
 import Project from '@/models/Project'
 import { IProject } from '@/types'
 
@@ -9,7 +10,7 @@ async function getProjects(): Promise<IProject[]> {
     await connectDB()
     const projects = await Project.find({ status: 'published' }).sort({ order: 1, createdAt: -1 }).lean()
     return JSON.parse(JSON.stringify(projects))
-  } catch { return [] }
+  } catch (err) { return onPublicQueryError(err) }
 }
 
 export async function ProjectsSection() {

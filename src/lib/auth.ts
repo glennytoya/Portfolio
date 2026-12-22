@@ -3,7 +3,6 @@ import jwt from 'jsonwebtoken'
 import { cookies } from 'next/headers'
 import { NextRequest } from 'next/server'
 
-const JWT_SECRET = process.env.JWT_SECRET!
 const COOKIE_NAME = 'portfolio_token'
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7 // 7 days
 
@@ -13,13 +12,19 @@ export interface JwtPayload {
   name: string
 }
 
+function getSecret(): string {
+  const secret = process.env.JWT_SECRET
+  if (!secret) throw new Error('JWT_SECRET is not defined')
+  return secret
+}
+
 export function signToken(payload: JwtPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' })
+  return jwt.sign(payload, getSecret(), { algorithm: 'HS256', expiresIn: COOKIE_MAX_AGE })
 }
 
 export function verifyToken(token: string): JwtPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as JwtPayload
+    return jwt.verify(token, getSecret(), { algorithms: ['HS256'] }) as JwtPayload
   } catch {
     return null
   }

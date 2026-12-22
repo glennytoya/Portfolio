@@ -4,20 +4,25 @@ import bcrypt from 'bcryptjs'
 import { connectDB } from '@/lib/mongodb'
 import Admin from '@/models/Admin'
 import { signToken, setAuthCookie } from '@/lib/auth'
+import { fail, handleError, isRateLimited, readJson } from '@/lib/api'
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, password } = await req.json()
+    if (isRateLimited(req, 'login', 10, 15 * 60 * 1000)) {
+      return fail('Too many login attempts. Try again in 15 minutes.', 429)
+    }
 
-    if (!email || !password) {
-      return NextResponse.json({ success: false, error: 'Email and password required' }, { status: 400 })
+    const { email, password } = await readJson(req)
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+      return fail('Email and password required', 400)
     }
 
     await connectDB()
-    const admin = await Admin.findOne({ email: email.toLowerCase() })
+    // The schema hides the password by default, so it has to be requested explicitly
+    const admin = await Admin.findOne({ email: email.trim().toLowerCase() }).select('+password')
 
     if (!admin || !(await bcrypt.compare(password, admin.password))) {
-      return NextResponse.json({ success: false, error: 'Invalid credentials' }, { status: 401 })
+      return fail('Invalid credentials', 401)
     }
 
     const token = signToken({ adminId: admin._id.toString(), email: admin.email, name: admin.name })
@@ -31,7 +36,6 @@ export async function POST(req: NextRequest) {
     response.cookies.set(cookie)
     return response
   } catch (err) {
-    console.error('Login error:', err)
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 })
+    return handleError('Login error', err)
   }
 }
